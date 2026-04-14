@@ -1,0 +1,510 @@
+{
+  "name": "asistentecanchas - Crear Reserva",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -18368,
+        -736
+      ],
+      "id": "a5cbbb6d-c9f1-4126-ab53-d89b4a95b00b",
+      "name": "Inicio"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// CONFIG — ajustar si el club cambia\n// ============================================================\nconst SLOT_MINUTES = 60;            // duración del turno (60 | 90 | 120)\nconst PRECIO_DIURNO = 40000;\nconst PRECIO_NOCTURNO = 45000;\nconst CORTE_NOCTURNO_MIN = 20 * 60; // a partir de esta hora de inicio es nocturno\n// ============================================================\n\n// Recibe: { fecha, hora, nombre, numero }\nconst input = $input.first().json;\nconst fecha = input.fecha;\nconst hora = input.hora;\nconst nombre = input.nombre;\nconst numero = String(input.numero);\n\nfunction toMinutes(hhmm) {\n  const [h, m] = hhmm.split(':').map(Number);\n  return h * 60 + (m || 0);\n}\nfunction fromMinutes(total) {\n  const h = Math.floor(total / 60) % 24;\n  const m = total % 60;\n  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;\n}\n\nconst startMin = toMinutes(hora);\nconst endMin = startMin + SLOT_MINUTES;\n\nconst startDateTime = `${fecha}T${hora}:00-03:00`;\n\n// Si el slot cruza medianoche, usar el día siguiente\nlet endDateTime;\nlet horaFin;\nif (endMin >= 24 * 60) {\n  const nextDay = DateTime.fromISO(fecha, { zone: 'America/Argentina/Buenos_Aires' }).plus({ days: 1 }).toFormat('yyyy-MM-dd');\n  horaFin = fromMinutes(endMin - 24 * 60);\n  endDateTime = `${nextDay}T${horaFin}:00-03:00`;\n} else {\n  horaFin = fromMinutes(endMin);\n  endDateTime = `${fecha}T${horaFin}:00-03:00`;\n}\n\n// Consultar el día completo para la verificación de solapamiento\nconst timeMin = `${fecha}T00:00:00-03:00`;\nconst timeMax = `${fecha}T23:59:59-03:00`;\n\nconst precio = startMin >= CORTE_NOCTURNO_MIN ? PRECIO_NOCTURNO : PRECIO_DIURNO;\n\nreturn [{ json: {\n  fecha, hora, nombre, numero,\n  startDateTime, endDateTime,\n  startMin, endMin,\n  horaFin,\n  timeMin, timeMax,\n  precio\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -18160,
+        -736
+      ],
+      "id": "7e2b9162-49c1-4a19-9da9-514db043fa86",
+      "name": "Preparar datos"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "50b5ffb4f73dfc688d28c3a82ea503ef34be14eafd19590b58aa7019d3f6d9fa@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "n8n"
+        },
+        "returnAll": true,
+        "options": {
+          "orderBy": "startTime"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -17968,
+        -736
+      ],
+      "id": "33c14e58-2691-404e-a78e-4d730c103f07",
+      "name": "Verificar slot",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "xDmW7BOaBEkavwpv",
+          "name": "Google Calendar account 2"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const NUM_CANCHAS = 3;\n\nconst events = $input.all();\nconst base = $node['Preparar datos'].json;\nconst {\n  fecha, hora, horaFin, nombre, numero,\n  startDateTime, endDateTime,\n  startMin, endMin, precio\n} = base;\n\nfunction eventRangeInDay(ev, fechaDia) {\n  const sStr = ev.start?.dateTime || '';\n  const eStr = ev.end?.dateTime || '';\n  if (!sStr || !eStr) return null;\n  const sDate = sStr.substring(0, 10);\n  const eDate = eStr.substring(0, 10);\n  let sMin, eMin;\n  if (sDate === fechaDia) {\n    sMin = parseInt(sStr.substring(11,13)) * 60 + parseInt(sStr.substring(14,16));\n  } else if (sDate < fechaDia) {\n    sMin = 0;\n  } else {\n    return null;\n  }\n  if (eDate === fechaDia) {\n    eMin = parseInt(eStr.substring(11,13)) * 60 + parseInt(eStr.substring(14,16));\n  } else if (eDate > fechaDia) {\n    eMin = 24 * 60;\n  } else {\n    return null;\n  }\n  if (eMin <= sMin) return null;\n  return { sMin, eMin };\n}\n\n// Eventos que se solapan con el slot pedido\nconst overlapping = events.filter(e => {\n  const r = eventRangeInDay(e.json, fecha);\n  if (!r) return false;\n  return r.sMin < endMin && r.eMin > startMin;\n});\n\nconst ocupadas = overlapping.length;\n\nif (ocupadas >= NUM_CANCHAS) {\n  return [{ json: {\n    disponible: false,\n    respuesta: `Lo siento, todas las canchas están ocupadas el ${fecha} a las ${hora}. ¿Querés elegir otro horario? 🤔`\n  }}];\n}\n\nconst canchaAsignada = ocupadas + 1;\nreturn [{ json: {\n  disponible: true,\n  canchaAsignada,\n  fecha,\n  hora,\n  horaFin,\n  nombre,\n  numero,\n  startDateTime,\n  endDateTime,\n  precio,\n  summary: `Reserva - ${nombre} - Cancha ${canchaAsignada}`\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -17760,
+        -736
+      ],
+      "id": "7599cfeb-88b2-4b95-b07b-7bfb5aa0b023",
+      "name": "Evaluar disponibilidad"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-crear-01",
+              "leftValue": "={{ $json.disponible }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -17568,
+        -736
+      ],
+      "id": "39be62c6-a251-4cd2-a103-15f6c44f604d",
+      "name": "¿Disponible?"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "50b5ffb4f73dfc688d28c3a82ea503ef34be14eafd19590b58aa7019d3f6d9fa@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "n8n"
+        },
+        "start": "={{ $json.startDateTime }}",
+        "end": "={{ $json.endDateTime }}",
+        "additionalFields": {
+          "description": "={{ $json.numero }}",
+          "summary": "={{ $json.summary }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -17360,
+        -864
+      ],
+      "id": "d70bd3bd-d8a8-4bb3-95c9-9a5ea621dd90",
+      "name": "Crear evento",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "xDmW7BOaBEkavwpv",
+          "name": "Google Calendar account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const evento = $input.first().json;\nconst base = $node['Evaluar disponibilidad'].json;\n\nconst now = DateTime.now().setZone('America/Argentina/Buenos_Aires');\n\nreturn [{ json: {\n  event_id: evento.id,\n  nombre: base.nombre,\n  numero: base.numero,\n  fecha: base.fecha,\n  hora_inicio: base.hora,\n  hora_fin: base.horaFin,\n  cancha: base.canchaAsignada,\n  precio: base.precio,\n  estado: 'pendiente_pago',\n  fecha_creacion: now.toISO()\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -17152,
+        -864
+      ],
+      "id": "2f2dc531-a271-4fa1-8c49-cfeb07081abc",
+      "name": "Preparar fila"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1GcqyggNW-RXupXGsZcryCKNEgoEM9r9SH9_lolX81kQ",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 53430619,
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $json.event_id }}",
+            "nombre": "={{ $json.nombre }}",
+            "numero": "={{ $json.numero }}",
+            "fecha": "={{ $json.fecha }}",
+            "hora_inicio": "={{ $json.hora_inicio }}",
+            "hora_fin": "={{ $json.hora_fin }}",
+            "cancha": "={{ $json.cancha }}",
+            "precio": "={{ $json.precio }}",
+            "estado": "={{ $json.estado }}",
+            "fecha_creacion": "={{ $json.fecha_creacion }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "numero",
+              "displayName": "numero",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hora_inicio",
+              "displayName": "hora_inicio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hora_fin",
+              "displayName": "hora_fin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cancha",
+              "displayName": "cancha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "precio",
+              "displayName": "precio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_creacion",
+              "displayName": "fecha_creacion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -16960,
+        -864
+      ],
+      "id": "251b6435-d627-4bf9-8f3e-c6037aecc3d6",
+      "name": "Guardar en planilla",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iSVsqiL9HyiFMNDz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const fila = $node['Preparar fila'].json;\nconst SENA = 10000;\nconst resto = fila.precio - SENA;\nreturn [{ json: {\n  respuesta: `Tu reserva está registrada 🙌\\n\\n📍 *Cancha ${fila.cancha}*\\n📅 ${fila.fecha}\\n🕐 ${fila.hora_inicio} a ${fila.hora_fin}\\n👤 ${fila.nombre}\\n\\nPara confirmarla, transferí *$${SENA.toLocaleString('es-AR')}* a:\\n🏦 Alias: *nahuelmioni*\\n👤 Titular: *Nahuel Mioni Armonia*\\n\\nMandame la foto del comprobante por acá.\\nTenés *10 minutos*, después se cancela automáticamente.\\nEl resto (*$${resto.toLocaleString('es-AR')}*) se paga en el lugar.`,\n  event_id: fila.event_id,\n  cancha: fila.cancha,\n  fecha: fila.fecha,\n  hora: fila.hora_inicio,\n  numero: fila.numero,\n  jidParaEnviar: fila.numero + '@s.whatsapp.net'\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16752,
+        -864
+      ],
+      "id": "34fe958a-c106-4c35-8d85-7185835c2dca",
+      "name": "Confirmar reserva"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-ocupado-01",
+              "name": "respuesta",
+              "value": "={{ $json.respuesta }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -17360,
+        -624
+      ],
+      "id": "4d9a8f5b-6e5f-46fc-8824-0cc618aab664",
+      "name": "Cancha ocupada"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "X1KyEPs9AXfy6LQC",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/X1KyEPs9AXfy6LQC"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $node['Preparar fila'].json.event_id }}",
+            "numero": "={{ $node['Preparar fila'].json.numero }}",
+            "jidParaEnviar": "={{ $node['Preparar fila'].json.numero + '@s.whatsapp.net' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "numero",
+              "displayName": "numero",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "jidParaEnviar",
+              "displayName": "jidParaEnviar",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -16752,
+        -624
+      ],
+      "id": "d23fb872-9ca2-4b8b-ab39-7552136918eb",
+      "name": "Disparar verificación pago"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Inicio": {
+      "main": [
+        [
+          {
+            "node": "Preparar datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar datos": {
+      "main": [
+        [
+          {
+            "node": "Verificar slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar slot": {
+      "main": [
+        [
+          {
+            "node": "Evaluar disponibilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar disponibilidad": {
+      "main": [
+        [
+          {
+            "node": "¿Disponible?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Disponible?": {
+      "main": [
+        [
+          {
+            "node": "Crear evento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cancha ocupada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear evento": {
+      "main": [
+        [
+          {
+            "node": "Preparar fila",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar fila": {
+      "main": [
+        [
+          {
+            "node": "Guardar en planilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar en planilla": {
+      "main": [
+        [
+          {
+            "node": "Disparar verificación pago",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Disparar verificación pago": {
+      "main": [
+        [
+          {
+            "node": "Confirmar reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "68f88dbe-d9c9-4d89-847f-4dd57c872c8b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45dd1df91393cdfaf8e4ba1c8c93bdce85287a76656797da2ef04759e5594eac"
+  },
+  "id": "dR96qHJ64k8Mxutk",
+  "tags": []
+}

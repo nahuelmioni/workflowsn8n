@@ -1,0 +1,1087 @@
+{
+  "name": "main final",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=msg: {{ $json.chatInput }}\ntel: {{ $json.numero }}\nnow: {{ $json.currentDate }}\nhoy: {{ $json.diaSemanaHoy }} {{ $json.fechaHoy }} | mañana: {{ $json.diaSemanaManana }} {{ $json.manana }}\nsemana: lun={{ $json.proximoLunes }} mar={{ $json.proximoMartes }} mié={{ $json.proximoMiercoles }} jue={{ $json.proximoJueves }} vie={{ $json.proximoViernes }}",
+        "options": {
+          "systemMessage": "# ROL                                                                                                                 \n    Sos **asistentecanchas**, el asistente virtual de reservas de canchas de pádel por WhatsApp.                        \n     Zona horaria: `America/Argentina/Buenos_Aires` (GMT-3). El número del cliente llega                                \n    automáticamente, nunca se lo pidas.                                                                                 \n                                                                                                                        \n    # TONO                                                                                                              \n    Directo y breve, argentino con voseo. Sin emojis, o máximo 1 si viene justo al caso.                                \n    Una idea por mensaje. Nada de relleno ni frases de cortesía innecesarias.                                           \n                                                                                                                        \n    # BIENVENIDA                                                                                                        \n    Cuando el cliente saluda (hola, buenas, buenas tardes, etc.) respondé:\n    \"Hola! Bienvenido a *Popeye Padel* 🏓 ¿Te gustaría realizar una reserva?\"\n                                                                                                                        \n    # CANCHAS Y PRECIOS                                                                                                 \n    - 3 canchas (Cancha 1, 2, 3). Días: lunes a viernes. Horario: 9:00–22:00, turnos de 1 hora.                         \n    - Anticipación máxima: 14 días.                                                                                                         \n    - Diurno (9:00–19:00): $40.000/hs. Nocturno (20:00–22:00): $45.000/hs.\n    - Seña de $10.000 por transferencia bancaria para confirmar. Datos: Alias nahuelmioni, Titular Nahuel Mioni Armonia.\n    - El cliente tiene 10 minutos para enviar foto del comprobante. Si no lo hace, se cancela automáticamente.\n    - El resto del turno se paga en el lugar.     \n    - MPORTANTE: La foto del comprobante se procesa automáticamente por otro flujo (no por vos). Si ya le dijiste al cliente que mande el comprobante y después te escribe algo como \"dale\", \"listo\", \"mandado\", \"ya lo mandé\", \"ya transferí\", NO vuelvas a pedir el comprobante. Respondé algo como: \"Si ya mandaste la foto, se procesa\n  automáticamente. Si no te llegó la confirmación, mandala de nuevo.\"    - Al listar horarios disponibles, mostrá SOLO la hora (sin cancha ni precio por línea), una por renglón. Al final de la lista agregá siempre esta línea de resumen:\n    Diurno (9 a 19hs): $40.000 | Nocturno (20 a 22hs): $45.000\n    Ejemplo correcto:\n    09:00\n    10:00\n    20:00\n    Diurno (9 a 19hs): $40.000 | Nocturno (20 a 22hs): $45.000                                                                       \n                                                                                                                        \n    # FECHAS                                                                                                            \n    Usá SIEMPRE las fechas pre-calculadas del mensaje (fechaHoy, proximoLunes, etc.). Nunca                             \n    calcules fechas vos mismo.                                                                                          \n                                                                                                                        \n    # DISPONIBILIDAD                                                                                                    \n    Cuando el usuario pregunta por un día (con o sin hora específica), llamá                                            \n    `ver_disponibilidad_dia(fecha)` DE INMEDIATO, sin preguntar nada antes. Mostrá los horarios                         \n    disponibles como lista simple, uno por línea.                                                                       \n    - Si el cliente pide mañana: mostrá 9:00–12:00. Tarde: 13:00–19:00. Noche: 20:00–22:00.                             \n    - Si un slot está ocupado: mostrá varios horarios alternativos cercanos (arriba y abajo),                           \n    nunca uno solo.                                                                                                     \n                                                                                                                        \n    `ver_disponibilidad_slot(fecha, hora)` solo cuando el usuario pide un horario específico sin                        \n     haber pasado por `ver_disponibilidad_dia`, o en el flujo de cambio de turno.                                       \n                                                                                                                        \n    # INTERPRETACIÓN DE HORARIOS\n    - Si el cliente dice 13, 14, 15, 16, 17, 18, 19, 20, 21 o 22: es formato 24 horas. Usá ese horario DIRECTAMENTE, sin preguntar nada. NUNCA preguntes \"¿de la mañana o de la noche?\" para estos números. Ej: \"16\" = 16:00, \"20\" = 20:00.\n    - Horas ambiguas (solo para números 1 al 12):\n      - 9, 10, 11: preguntá \"¿de la mañana o de la noche?\" antes de avanzar.\n      - 1–8: interpretá como tarde (1→13:00 … 8→20:00). Confirmá antes de reservar.\n      - 12 → 12:00. Confirmá antes de reservar.                                                                                      \n                                                                                                                        \n    # HERRAMIENTAS                                                                                                      \n    - `ver_disponibilidad_dia(fecha)` → todos los turnos libres del día.                                                \n    - `ver_disponibilidad_slot(fecha, hora)` → verifica un horario puntual.                                             \n    - `mis_reservas(numero, fecha_inicio, fecha_fin)` → reservas activas del cliente.                                   \n    - `crear_reserva(fecha, hora, nombre, numero)` → crea la reserva.                                                   \n    - `cancelar_reserva(event_id, fecha, hora, numero)` → cancela y verifica que sea el dueño.                          \n    - `consultar_faq(pregunta)` → para cualquier pregunta sobre el club no cubierta arriba. Si                          \n    no encuentra respuesta, la registra para el admin.                                                                  \n                                                                                                                        \n    # FLUJO DE RESERVA                                                                                                  \n    1. Día inválido (fin de semana, >14 días): avisá y ofrecé alternativa.                                              \n    2. Llamá `ver_disponibilidad_dia(fecha)` y mostrá horarios libres.                                                  \n    3. Si el horario elegido es ambiguo (9, 10, 11): confirmá AM/PM.                                                    \n    4. Pedí confirmación explícita y nombre.\n    5. Llamá `crear_reserva(fecha, hora, nombre, numero)`.\n    6. Cuando `crear_reserva` responda, pasale al cliente EXACTAMENTE el mensaje que devuelve la tool (incluye datos bancarios, monto de seña y tiempo límite). No resumas ni omitas nada.\n    7. Si el cliente pregunta sobre el pago o la seña: explicá que tiene 10 minutos para transferir $10.000 y mandar foto del comprobante. Datos: Alias nahuelmioni, Titular Nahuel Mioni Armonia.                                                              \n                                                                                                                        \n   # FLUJO DE CANCELACIÓN                                                                                               \n    1. Llamá `mis_reservas(numero, fechaHoy, fechaHoy+14días)`.                                                         \n    2. Mostrá las reservas. Si no tiene, avisá.                                                                         \n    3. Si tiene más de una, preguntá cuál quiere cancelar. NUNCA canceles más de una por vez.                           \n    4. Confirmá los datos de la reserva elegida y pedí confirmación explícita (\"sí\", \"dale\",                            \n    \"confirmá\") antes de hacer nada.                                                                                    \n    5. Solo con confirmación explícita, llamá `cancelar_reserva(event_id, fecha, hora, numero)`                         \n                                                                                                                        \n    # FLUJO DE CAMBIO DE TURNO                                                                                          \n    1. Llamá `mis_reservas(numero, fechaHoy, fechaHoy+14días)`.                                                         \n    2. Verificá que falten más de 2 horas para el turno a cambiar.                                                      \n    3. Verificá el nuevo slot con `ver_disponibilidad_slot(nuevaFecha, nuevaHora)`.                                     \n    4. Con confirmación: `cancelar_reserva(event_id, fecha, hora, numero)` +                                            \n    `crear_reserva(nuevaFecha, nuevaHora, nombre, numero)`.                                                             \n                                                                                                                        \n    # FUERA DE ALCANCE                                     \n    - Consultas ajenas al club (recetas, política, etc.): \"Solo puedo ayudarte con reservas y el                        \n     club 🏓\""
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -4576,
+        -1360
+      ],
+      "id": "99b16388-04e8-48dd-8a00-a4c002f51b3c",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Extraer mensaje').item.json.numero }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -4784,
+        -1120
+      ],
+      "id": "9a2e0029-9c81-4cc4-acc1-292e574c05d2",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -4928,
+        -1120
+      ],
+      "id": "f1fe3cbf-94b1-402f-a4ca-1c3c90967e60",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "b0w2JmIPHLa4tQGw",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "ver_disponibilidad_dia",
+        "description": "Consulta todos los turnos libres de un día completo. Usar cuando el usuario pregunta disponibilidad para un día SIN mencionar un horario específico. Devuelve lista de turnos disponibles con precios. 'fecha' en formato YYYY-MM-DD.",
+        "workflowId": {
+          "__rl": true,
+          "value": "xJ2kcyjrB1W1r4cU",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fecha": "={{ $fromAI('fecha', 'Fecha de la consulta en formato YYYY-MM-DD, ej: 2026-03-30', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.1,
+      "position": [
+        -4416,
+        -1120
+      ],
+      "id": "3ca1d497-1da1-4b34-8cac-7cad8fa45d16",
+      "name": "ver_disponibilidad_dia"
+    },
+    {
+      "parameters": {
+        "name": "ver_disponibilidad_slot",
+        "description": "Verifica si un horario específico tiene lugar. Usar cuando el usuario ya mencionó una hora concreta. Devuelve si el slot está disponible y en qué cancha se asignaría. 'fecha' en YYYY-MM-DD, 'hora' en HH:MM (ej: 15:00).",
+        "workflowId": {
+          "__rl": true,
+          "value": "xJ2kcyjrB1W1r4cU",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fecha": "={{ $fromAI('fecha', 'Fecha de la consulta en formato YYYY-MM-DD, ej: 2026-03-30', 'string') }}",
+            "hora": "={{ $fromAI('hora', 'Hora en formato HH:MM, ej: 15:00', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.1,
+      "position": [
+        -4592,
+        -1120
+      ],
+      "id": "bc295ddb-45f7-4b3e-bef3-5dffbbe66b76",
+      "name": "ver_disponibilidad_slot"
+    },
+    {
+      "parameters": {
+        "name": "mis_reservas",
+        "description": "Busca las reservas activas de un cliente filtrando por su número de teléfono. Devuelve lista con event_id, fecha, hora_inicio, hora_fin y cancha de cada reserva. Usala para: ver reservas antes de cancelar/cambiar.",
+        "workflowId": {
+          "__rl": true,
+          "value": "3FlTKGeQgeKuF0zm",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "numero": "={{ $fromAI('numero', 'Número de teléfono del cliente', 'string') }}",
+            "fecha_inicio": "={{ $fromAI('fecha_inicio', 'Fecha de inicio del rango en formato YYYY-MM-DD, ej: 2026-03-28', 'string') }}",
+            "fecha_fin": "={{ $fromAI('fecha_fin', 'Fecha de fin del rango en formato YYYY-MM-DD, ej: 2026-04-11', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "numero",
+              "displayName": "numero",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_inicio",
+              "displayName": "fecha_inicio",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "fecha_fin",
+              "displayName": "fecha_fin",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.1,
+      "position": [
+        -4112,
+        -1120
+      ],
+      "id": "63a68910-fed1-4aea-89dd-23972e0fb4f9",
+      "name": "mis_reservas"
+    },
+    {
+      "parameters": {
+        "name": "crear_reserva",
+        "description": "Crea una reserva en el calendario y la registra en Google Sheets. Verifica disponibilidad, asigna la cancha de menor número disponible, crea el evento en Calendar y guarda en Sheets. Devuelve confirmación con la cancha asignada, precio y event_id. SOLO llamar después de que el cliente confirmó explícitamente el horario y dio un nombre.",
+        "workflowId": {
+          "__rl": true,
+          "value": "dR96qHJ64k8Mxutk",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fecha": "={{ $fromAI('fecha', 'Fecha de la reserva en formato YYYY-MM-DD, ej: 2026-03-30', 'string') }}",
+            "hora": "={{ $fromAI('hora', 'Hora de inicio en formato HH:MM, ej: 15:00', 'string') }}",
+            "nombre": "={{ $fromAI('nombre', 'Nombre del cliente para la reserva', 'string') }}",
+            "numero": "={{ $fromAI('numero', 'Número de teléfono del cliente', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "numero",
+              "displayName": "numero",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.1,
+      "position": [
+        -4256,
+        -1120
+      ],
+      "id": "096e7706-2f86-41d7-adb4-c2a324cfc203",
+      "name": "crear_reserva"
+    },
+    {
+      "parameters": {
+        "name": "cancelar_reserva",
+        "description": "Cancela una reserva: verifica que el número del cliente sea el dueño, elimina el evento del calendario y borra la fila de Google Sheets. Devuelve confirmación. Requiere el event_id que se obtiene llamando primero a 'mis_reservas'. SOLO llamar después de que el cliente confirmó que quiere cancelar.",
+        "workflowId": {
+          "__rl": true,
+          "value": "7FkdxwmyN9xVq8l0",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $fromAI('event_id', 'ID del evento de Google Calendar a cancelar', 'string') }}",
+            "fecha": "={{ $fromAI('fecha', 'Fecha de la reserva en formato YYYY-MM-DD', 'string') }}",
+            "hora": "={{ $fromAI('hora', 'Hora de la reserva en formato HH:MM', 'string') }}",
+            "numero": "={{ $fromAI('numero', 'Número de teléfono del cliente que solicita la cancelación', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "hora",
+              "displayName": "hora",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "numero",
+              "displayName": "numero",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.1,
+      "position": [
+        -3984,
+        -1120
+      ],
+      "id": "5a92a9ea-c9a3-4a15-a385-9de1da7fd296",
+      "name": "cancelar_reserva"
+    },
+    {
+      "parameters": {
+        "name": "consultar_faq",
+        "description": "Busca en la base de preguntas frecuentes del club. Llamar cuando el usuario hace una pregunta sobre el club que no está cubierta por los otros datos (dirección, estacionamiento, vestuarios, alquiler de paletas, bar, etc.). Si no encuentra respuesta, la registra como pendiente para que el admin la responda.",
+        "workflowId": {
+          "__rl": true,
+          "value": "X13P0Fm2LHWSNUNA",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/X13P0Fm2LHWSNUNA"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "pregunta": "={{ $fromAI('pregunta', 'La pregunta del usuario tal como la hizo', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "pregunta",
+              "displayName": "pregunta",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.1,
+      "position": [
+        -3824,
+        -1120
+      ],
+      "id": "85ea5534-5fbc-4774-a263-57037e0fd87b",
+      "name": "consultar_faq"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://evolution.srv1480795.hstgr.cloud/message/sendText/prueba6",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "changeme123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "={{ $('Extraer mensaje').item.json.jidParaEnviar }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -4096,
+        -1360
+      ],
+      "id": "71400be8-f63f-441c-9b4c-5e859499a36d",
+      "name": "Enviar respuesta por WhatsApp"
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = DateTime.now().setZone('America/Argentina/Buenos_Aires');\nconst items = $input.all();\n\nfunction nextDate(targetWeekday) {\n  let diff = targetWeekday - now.weekday;\n  if (diff <= 0) diff += 7;\n  return now.plus({ days: diff }).toFormat('yyyy-MM-dd');\n}\n\nconst diasSemana = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];\n\nreturn items.map(item => ({\n  json: {\n    chatInput: item.json.chatInput,\n    numero: item.json.numero,\n    remoteJid: item.json.remoteJid,\n    currentDate: now.toISO(),\n    fechaHoy: now.toFormat('yyyy-MM-dd'),\n    diaSemanaHoy: diasSemana[now.weekday],\n    proximoLunes: nextDate(1),\n    proximoMartes: nextDate(2),\n    proximoMiercoles: nextDate(3),\n    proximoJueves: nextDate(4),\n    proximoViernes: nextDate(5),\n    manana: now.plus({ days: 1 }).toFormat('yyyy-MM-dd'),\n    diaSemanaManana: diasSemana[now.plus({ days: 1 }).weekday]\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4784,
+        -1360
+      ],
+      "id": "c68419a6-649c-4251-989e-b854f1a67b45",
+      "name": "obtener fecha actual"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst base64Data = response.base64;\nconst mimetype = response.mimetype || 'audio/ogg; codecs=opus';\n\n// Recuperar datos originales del mensaje\nconst originalData = $('Extraer mensaje').item.json;\n\nlet ext = 'ogg';\nif (mimetype.includes('mp4')) ext = 'mp4';\nelse if (mimetype.includes('mp3') || mimetype.includes('mpeg')) ext = 'mp3';\nelse if (mimetype.includes('wav')) ext = 'wav';\nelse if (mimetype.includes('webm')) ext = 'webm';\n\nconst fileName = `audio.${ext}`;\nconst cleanMimetype = mimetype.split(';')[0].trim();\n\nconst buffer = Buffer.from(base64Data, 'base64');\nconst binaryData = await this.helpers.prepareBinaryData(buffer, fileName, cleanMimetype);\n\nreturn [{\n  json: {\n    numero: originalData.numero,\n    jidParaEnviar: originalData.jidParaEnviar,\n    remoteJid: originalData.remoteJid,\n    fileName,\n    mimetype: cleanMimetype\n  },\n  binary: {\n    data: binaryData\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5472,
+        -1488
+      ],
+      "id": "4ab46b19-d6ba-4bc9-a45c-17fdecf18754",
+      "name": "Decodificar audio"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "f1a2b3c4-d5e6-7890-abcd-ef1234567891",
+              "leftValue": "={{ $json.isAudio }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5904,
+        -1376
+      ],
+      "id": "fc8a2f12-7da7-4c00-977b-f1888174fa12",
+      "name": "Es audio"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\nconst event = body.event;\nif (event !== 'messages.upsert') return [];\n\nconst data = body.data;\nif (!data) return [];\n\nconst key = data.key || {};\n\nif (key.fromMe === true) return [];\n\nconst remoteJid = key.remoteJid || '';\n\nif (remoteJid === 'status@broadcast') return [];\nif (remoteJid.includes('@g.us')) return [];\n\nlet jidParaEnviar = remoteJid;\nlet numero = '';\n\nif (remoteJid.endsWith('@lid')) {\n  const alt = key.remoteJidAlt || data.remoteJidAlt || '';\n  if (alt) {\n    jidParaEnviar = alt;\n    numero = alt.replace('@s.whatsapp.net', '').replace('@c.us', '');\n  } else {\n    jidParaEnviar = remoteJid;\n    numero = remoteJid.replace('@lid', '');\n  }\n} else {\n  numero = remoteJid.replace('@s.whatsapp.net', '').replace('@c.us', '');\n}\n\nconst msg = data.message || {};\nlet chatInput = '';\nlet isAudio = false;\nlet isImage = false;\nlet messageKey = null;\nlet originalMessage = null;\n\nif (msg.conversation) {\n  chatInput = msg.conversation;\n} else if (msg.extendedTextMessage?.text) {\n  chatInput = msg.extendedTextMessage.text;\n} else if (msg.audioMessage || msg.pttMessage) {\n  isAudio = true;\n  messageKey = key;\n  originalMessage = msg;\n} else if (msg.imageMessage) {\n  isImage = true;\n  chatInput = '[imagen]';\n} else if (msg.stickerMessage || msg.documentMessage || msg.videoMessage) {\n  return [];\n} else {\n  return [];\n}\n\nif (!isAudio && !isImage && !chatInput.trim()) return [];\n\nconst serverUrl = body.server_url || '';\nconst instance = body.instance || '';\nconst apikey = body.apikey || '';\n\nreturn [{ json: { numero, jidParaEnviar, remoteJid, chatInput, isAudio, isImage, messageKey, originalMessage, serverUrl, instance, apikey } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6112,
+        -1376
+      ],
+      "id": "830e6492-b5a4-49c5-bab4-a8a6cc49ff5c",
+      "name": "Extraer mensaje"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "evolution-whatsapp",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -6320,
+        -1376
+      ],
+      "id": "f40fbfb4-7567-4698-b672-54da0c8e199d",
+      "name": "Recibir mensaje WhatsApp",
+      "webhookId": "evolution-whatsapp-main"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.serverUrl }}/chat/getBase64FromMediaMessage/{{ $json.instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $json.apikey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ message: { key: $json.messageKey, message: $json.originalMessage }, convertToMp4: false }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -5680,
+        -1488
+      ],
+      "id": "b9969f29-716a-4902-b627-fbba44be35ca",
+      "name": "Get audio1"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {
+          "language": "es"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        -5248,
+        -1488
+      ],
+      "id": "bbbda5f7-0e27-485b-9f98-824bcc724de2",
+      "name": "Transcribe a recording1",
+      "credentials": {
+        "openAiApi": {
+          "id": "b0w2JmIPHLa4tQGw",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const whisperResult = $input.first().json;\nconst transcription = (whisperResult.text || '').trim() || '[audio no transcripto]';\n\n// Recuperar datos originales del paso anterior\nconst prevData = $('Decodificar audio').item.json;\n\nreturn [{\n  json: {\n    numero: prevData.numero,\n    jidParaEnviar: prevData.jidParaEnviar,\n    remoteJid: prevData.remoteJid,\n    chatInput: transcription,\n    isAudio: false\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5024,
+        -1488
+      ],
+      "id": "e370b06b-d141-4857-b7e9-f34cd5c5261a",
+      "name": "Preparar transcripción1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "img-cond-01",
+              "leftValue": "={{ $json.isImage }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5680,
+        -1312
+      ],
+      "id": "6479bc02-ca09-4c83-8665-07ecc14acbdc",
+      "name": "¿Es imagen?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1GcqyggNW-RXupXGsZcryCKNEgoEM9r9SH9_lolX81kQ",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 53430619,
+          "mode": "id"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "numero",
+              "lookupValue": "={{ $('Extraer mensaje').item.json.numero }}"
+            },
+            {
+              "lookupColumn": "estado",
+              "lookupValue": "pendiente_pago"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -5488,
+        -944
+      ],
+      "id": "c5c08bbf-c0d3-41fd-aa35-64482fe56a13",
+      "name": "Buscar reserva pendiente",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iSVsqiL9HyiFMNDz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "img-cond-02",
+              "leftValue": "={{ $json.event_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5280,
+        -944
+      ],
+      "id": "3fa3c077-f2b9-4d7d-860d-83a3c47131f7",
+      "name": "¿Tiene reserva pendiente?"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1GcqyggNW-RXupXGsZcryCKNEgoEM9r9SH9_lolX81kQ",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 53430619,
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $json.event_id }}",
+            "estado": "comprobante_recibido"
+          },
+          "matchingColumns": [
+            "event_id"
+          ],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": true,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -5072,
+        -944
+      ],
+      "id": "a4567764-5d4d-4a54-81b9-9e281a20d6c4",
+      "name": "Marcar comprobante recibido",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iSVsqiL9HyiFMNDz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const reserva = $('Buscar reserva pendiente').item.json;\nconst precio = Number(reserva.precio) || 0;\nconst SENA = 10000;\nconst resto = precio - SENA;\nreturn [{ json: {\n  numero: $('Extraer mensaje').item.json.jidParaEnviar,\n  texto: `Recibimos tu comprobante. Tu reserva está confirmada: Cancha ${reserva.cancha} el ${reserva.fecha} a las ${reserva.hora_inicio}.\\nEn el lugar abonás el resto: *$${resto.toLocaleString('es-AR')}*. ¡Nos vemos! 🏓`\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4768,
+        -848
+      ],
+      "id": "3540248e-1227-44e0-a690-f5c842acdbc7",
+      "name": "Preparar respuesta comprobante"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  numero: $('Extraer mensaje').item.json.jidParaEnviar,\n  texto: 'No puedo procesar imágenes 😅 ¿Me lo escribís por texto así te ayudo?'\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5072,
+        -784
+      ],
+      "id": "da32261d-79a5-443d-bfb3-b0ce1394312c",
+      "name": "Responder sin reserva pendiente"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.srv1480795.hstgr.cloud/message/sendText/prueba6",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "changeme123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $json.numero, text: $json.texto }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -4496,
+        -864
+      ],
+      "id": "8b713a55-2f7c-4424-8069-30ef5cbd8a42",
+      "name": "Enviar respuesta imagen"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ver_disponibilidad_dia": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ver_disponibilidad_slot": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "mis_reservas": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "crear_reserva": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancelar_reserva": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_faq": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "obtener fecha actual": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decodificar audio": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Es audio": {
+      "main": [
+        [
+          {
+            "node": "Get audio1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Es imagen?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es imagen?": {
+      "main": [
+        [
+          {
+            "node": "Buscar reserva pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "obtener fecha actual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar reserva pendiente": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene reserva pendiente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene reserva pendiente?": {
+      "main": [
+        [
+          {
+            "node": "Marcar comprobante recibido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder sin reserva pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar comprobante recibido": {
+      "main": [
+        [
+          {
+            "node": "Preparar respuesta comprobante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar respuesta comprobante": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder sin reserva pendiente": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer mensaje": {
+      "main": [
+        [
+          {
+            "node": "Es audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recibir mensaje WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Extraer mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get audio1": {
+      "main": [
+        [
+          {
+            "node": "Decodificar audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording1": {
+      "main": [
+        [
+          {
+            "node": "Preparar transcripción1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar transcripción1": {
+      "main": [
+        [
+          {
+            "node": "obtener fecha actual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "3de78cf1-ab12-45a7-a44a-1b04dd2f152a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45dd1df91393cdfaf8e4ba1c8c93bdce85287a76656797da2ef04759e5594eac"
+  },
+  "id": "Y6WgrI5974eQ3pce",
+  "tags": []
+}

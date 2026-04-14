@@ -1,0 +1,447 @@
+{
+  "name": "asistentecanchas - Verificar Pago",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -3344,
+        -64
+      ],
+      "id": "f1d30bea-4968-4cfe-a727-2f40f185794a",
+      "name": "Inicio"
+    },
+    {
+      "parameters": {
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -3152,
+        -64
+      ],
+      "id": "feb37d25-fe81-481a-8c9b-2a603bd9d059",
+      "name": "Esperar 5 min",
+      "webhookId": "039b8e96-a9be-4102-8165-d7d549eb6e85"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1GcqyggNW-RXupXGsZcryCKNEgoEM9r9SH9_lolX81kQ",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 53430619,
+          "mode": "id"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "event_id",
+              "lookupValue": "={{ $('Inicio').item.json.event_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -2944,
+        -64
+      ],
+      "id": "84ebbd94-3a4b-4a3c-91e7-7e9870fa342f",
+      "name": "Leer reserva 1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iSVsqiL9HyiFMNDz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vp-cond-01",
+              "leftValue": "={{ $json.estado }}",
+              "rightValue": "pendiente_pago",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2752,
+        -64
+      ],
+      "id": "c0e67918-653d-4432-b4ea-21eeda0c102b",
+      "name": "¿Sigue pendiente 1?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.srv1480795.hstgr.cloud/message/sendText/prueba6",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "changeme123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $('Inicio').item.json.jidParaEnviar, text: 'Todavía no recibimos el comprobante de la seña de $10.000 🕐 ¿Vas a confirmar la reserva? Enviame la foto del comprobante. Te quedan 5 minutos.' }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2544,
+        -160
+      ],
+      "id": "44313267-2864-4cb6-b959-84cf196e2e0d",
+      "name": "Enviar recordatorio"
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -2352,
+        -160
+      ],
+      "id": "94691777-d136-476c-b250-951f776fcbc7",
+      "name": "Esperar 5 min más",
+      "webhookId": "b1fa0651-d691-4e01-93b8-8806c88a53ec"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1GcqyggNW-RXupXGsZcryCKNEgoEM9r9SH9_lolX81kQ",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 53430619,
+          "mode": "id"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "event_id",
+              "lookupValue": "={{ $('Inicio').item.json.event_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -2144,
+        -160
+      ],
+      "id": "b16a1394-219f-43bc-a613-35e37c4dbe54",
+      "name": "Leer reserva 2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iSVsqiL9HyiFMNDz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vp-cond-02",
+              "leftValue": "={{ $json.estado }}",
+              "rightValue": "pendiente_pago",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1952,
+        -160
+      ],
+      "id": "9efe2f2f-3bd3-4c24-a4ce-4149d01d09ee",
+      "name": "¿Sigue pendiente 2?"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "50b5ffb4f73dfc688d28c3a82ea503ef34be14eafd19590b58aa7019d3f6d9fa@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "n8n"
+        },
+        "eventId": "={{ $('Inicio').item.json.event_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -1744,
+        -256
+      ],
+      "id": "28c31737-c8b3-43d7-92ee-8373a7ed83d5",
+      "name": "Eliminar evento Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "xDmW7BOaBEkavwpv",
+          "name": "Google Calendar account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const fila = $('Leer reserva 2').item.json;\nreturn [{ json: { row_number: fila.row_number } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1552,
+        -256
+      ],
+      "id": "81f92238-b04e-4df9-9040-64cd5bb78ed6",
+      "name": "Preparar borrado Sheets"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "value": "1GcqyggNW-RXupXGsZcryCKNEgoEM9r9SH9_lolX81kQ",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 53430619,
+          "mode": "id"
+        },
+        "startIndex": "={{ $json.row_number }}"
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -1344,
+        -256
+      ],
+      "id": "da5876a7-0ff1-4b79-a767-9f2d1b28292d",
+      "name": "Eliminar fila Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iSVsqiL9HyiFMNDz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.srv1480795.hstgr.cloud/message/sendText/prueba6",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "changeme123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $('Inicio').item.json.jidParaEnviar, text: 'Se canceló tu reserva porque no recibimos el comprobante de la seña a tiempo. Si querés reservar de nuevo, escribime.' }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1152,
+        -256
+      ],
+      "id": "de62f825-6641-4ac0-95fc-954a7f9c5624",
+      "name": "Enviar cancelación"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Inicio": {
+      "main": [
+        [
+          {
+            "node": "Esperar 5 min",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 5 min": {
+      "main": [
+        [
+          {
+            "node": "Leer reserva 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer reserva 1": {
+      "main": [
+        [
+          {
+            "node": "¿Sigue pendiente 1?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sigue pendiente 1?": {
+      "main": [
+        [
+          {
+            "node": "Enviar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar recordatorio": {
+      "main": [
+        [
+          {
+            "node": "Esperar 5 min más",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 5 min más": {
+      "main": [
+        [
+          {
+            "node": "Leer reserva 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer reserva 2": {
+      "main": [
+        [
+          {
+            "node": "¿Sigue pendiente 2?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sigue pendiente 2?": {
+      "main": [
+        [
+          {
+            "node": "Eliminar evento Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eliminar evento Calendar": {
+      "main": [
+        [
+          {
+            "node": "Preparar borrado Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar borrado Sheets": {
+      "main": [
+        [
+          {
+            "node": "Eliminar fila Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eliminar fila Sheets": {
+      "main": [
+        [
+          {
+            "node": "Enviar cancelación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "23d4921d-ce72-440c-85b6-61591ba50e3e",
+  "meta": {
+    "instanceId": "45dd1df91393cdfaf8e4ba1c8c93bdce85287a76656797da2ef04759e5594eac"
+  },
+  "id": "X1KyEPs9AXfy6LQC",
+  "tags": []
+}
