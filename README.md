@@ -44,7 +44,7 @@ Además responde automáticamente las consultas frecuentes (precios, horarios de
 
 - **n8n** — orquestación del flujo
 - **WhatsApp** — canal de entrada y salida de mensajes
-- **{{ Base de datos / Google Sheets — completar con lo que usaste }}** — persistencia de turnos
+-  Base de datos— persistencia de turnos
 - **Integración de APIs** y lógica condicional
 
 ## Resultados
@@ -71,11 +71,7 @@ README.md
 
 ---
 
-## Próximos pasos
 
-- {{ Ej: panel web para que el encargado vea la agenda del día }}
-- {{ Ej: recordatorio automático al cliente 2 horas antes del turno }}
-- {{ Ej: cancelación de turnos por el mismo canal }}
 
 ---
 
